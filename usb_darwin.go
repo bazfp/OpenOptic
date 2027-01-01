@@ -60,6 +60,7 @@ const (
 	iGetInterfaceNumber = 17
 	iGetNumEndpoints    = 19
 	iGetPipeProperties  = 26
+	iAbortPipe          = 28
 	iClearPipeStall     = 30
 	iReadPipe           = 31
 	iWritePipe          = 32
@@ -192,6 +193,13 @@ func findService(vid, pid uint16) (uintptr, error) {
 type macDev struct {
 	dev, intf uintptr
 	pipes     map[uint8]uint8 // endpoint address -> pipeRef
+	intr      chan intrRead   // non-nil while an interrupt read is pending
+	intrRef   uint8
+}
+
+type intrRead struct {
+	data []byte
+	err  error
 }
 
 func openDevice(vid, pid uint16) (Device, error) {
@@ -349,7 +357,44 @@ func (d *macDev) Bulk(ep uint8, data []byte, _ time.Duration) (int, error) {
 	return n, nil
 }
 
+// Interrupt reads an interrupt endpoint. IOKit has no timed read for interrupt pipes, so the read blocks in
+// its own goroutine and stays pending across timeouts: a later call collects the event. Calls do not overlap.
+func (d *macDev) Interrupt(ep uint8, data []byte, timeout time.Duration) (int, error) {
+	if d.intr == nil {
+		ref, ok := d.pipes[ep]
+		if !ok {
+			return 0, fmt.Errorf("no pipe for endpoint 0x%02x", ep)
+		}
+		done, intf, buf := make(chan intrRead, 1), d.intf, make([]byte, len(data))
+		d.intr, d.intrRef = done, ref
+		go func() {
+			size := new(uint32)
+			*size = uint32(len(buf))
+			err := ioErr(kret(vcall(intf, iReadPipe, uintptr(ref), uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(size)))))
+			done <- intrRead{buf[:min(int(*size), len(buf))], err}
+		}()
+	}
+	select {
+	case r := <-d.intr:
+		d.intr = nil
+		if r.err == ErrStall {
+			vcall(d.intf, iClearPipeStall, uintptr(d.intrRef))
+		}
+		if r.err != nil {
+			return 0, r.err
+		}
+		return copy(data, r.data), nil
+	case <-time.After(timeout):
+		return 0, ErrTimeout
+	}
+}
+
 func (d *macDev) Close() error {
+	if d.intr != nil { // unblock the pending read before the interface goes away
+		vcall(d.intf, iAbortPipe, uintptr(d.intrRef))
+		<-d.intr
+		d.intr = nil
+	}
 	if d.intf != 0 {
 		vcall(d.intf, iUSBInterfaceClose)
 		vcall(d.intf, vRelease)
