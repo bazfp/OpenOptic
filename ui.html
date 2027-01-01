@@ -578,7 +578,7 @@ async function connect(){
   $('devline').innerHTML=`<b>${dev.productName||'07b3:0c3b'}</b>  bcdDevice ${dev.deviceVersionMajor}.${dev.deviceVersionMinor}${dev.deviceVersionSubminor}  ${dev.backend||'WebUSB'}`;
   const known=Devices.check(dev.productId||PID,bcd); if(!known.ok) throw new Error(known.message);
   gl=known.driver==='gl845'?Gl845.create(dev,{epIn,epOut}):null; g128=known.driver==='gl128'?Gl128.create(dev):null; motion=null; syncProfileOptions(); toUI();
-  if(g128) log('w',known.name+': experimental support. The 600 dpi preview and the 3600 dpi colour pass have run on hardware from the test script, not yet from this page; infrared is switched off. The 3600 dpi scan covers only the part of the frame width that was recorded (about 25 of 36 mm).');
+  if(g128) log('w',known.name+': experimental support. The scans have been tried only from the test script, not yet from this page; infrared and 7200 dpi are switched off.');
   else if(known.experimental) log('w',known.name+': experimental support. Boot, homing, the framing preview, scans at 1800, 3600 and 7200 dpi and multi-exposure (3600 dpi) work with the recorded exposure and software flat-field; live calibration is not built, and the 8100 has no infrared channel.');
   await boot(); if(!gl&&!g128) startScannerEvents(); await home(); if(!gl&&!g128) startButtonPoll();
   if(dry){ dry=false; try{ const s=JSON.parse(localStorage.getItem(KEY)||'null'); settings={...defaults,...(s?.settings||{})}; records=s?.records||[]; }catch(e){} selected=null; toUI(); renderRoll(); }
@@ -655,19 +655,19 @@ async function acquire8100(key,requested,options={}){
   }catch(e){ try{ await stopMotor(); }catch(_){} lampOnAt=null; throw e; }
   finally{ progress(0); }
 }
-// OpticFilm 8300i: the 600 ppi preview, the 3600 ppi colour pass and the infrared pass, each a complete recorded sequence with its own live calibration.
+// OpticFilm 8300i: the 600 ppi preview, colour at 1800 and 3600 ppi and the 3600 ppi infrared pass (not offered), each a complete recorded sequence with its own live calibration.
 async function acquire8300(key,requested,options){
   const refuse=m=>{ const e=new Error(m); e.name='ScanConfigurationError'; throw e; };
-  const name={prescan:'preview',full:'colour','full-ir':'infrared'}[key];
-  if(!name) refuse('The OpticFilm 8300i scans at 3600 dpi so far.');
+  const name={prescan:'preview',full1800:'colour1800',full:'colour3600','full-ir':'infrared3600'}[key];
+  if(!name) refuse('The OpticFilm 8300i has no such scan.');
   if(dry) refuse('Dry run is not available for the OpticFilm 8300i.');
-  const plans=GL128_PLANS['8300i'], scanSettings={...requested}, profile=Gl128.profile(plans[name],name==='infrared'?'infrared ':''); live=null; traceMark=trace.length;
-  say(name==='preview'?'Quick preview pass…':`Scanning the ${name} pass at 3600 dpi (about a minute)…`,'busy');
+  const plans=GL128_PLANS['8300i'], scanSettings={...requested}, profile=Gl128.profile(plans[name],key==='full-ir'?'infrared ':''); live=null; traceMark=trace.length;
+  say(name==='preview'?'Quick preview pass…':`Scanning the ${key==='full-ir'?'infrared':'colour'} pass at ${plans[name].dpi} dpi…`,'busy');
   try{
     const r=await g128.scan(plans,name,{check:checkCancel,progress:(got,total,data)=>{ progress(got/total);
       try{ if(!live) liveStart(profile,scanSettings,options.liveLabel||(name==='preview'?'framing preview':'scanning')); live.lp.update(data,got); liveDraw(got===total); }catch(e){ console.warn('live preview',e); } }});
     // the infrared pass leaves the lamp off, the others leave it on
-    lampOnAt=name==='infrared'?null:(lampOnAt??performance.now());
+    lampOnAt=key==='full-ir'?null:(lampOnAt??performance.now());
     if(!scanSettings.keepLamp&&lampOnAt!==null) await lampSet(false);
     setLamp(lampOnAt!==null); positionKnown=true;
     // the chip subtracts the dark level and flat-fields with the tables computed from this pass's own reads
@@ -815,26 +815,26 @@ function limitDummyLines(){
   $('dummyLines').querySelector('option[value="none"]').disabled=at7200; $('dummyLines').value=settings.dummyLines;
 }
 // OpticFilm 8100: the resolution menu lists its own passes, labelled from the recorded plans (the 7600i's numbers do not apply), and the
-// 1800 dpi entry exists only while an 8100 is connected.
+// 1800 dpi entry exists only while an 8100 or 8300i is connected.
 const GL_PASS={prescan:['preview',900],full1800:['main1800',1800],full:['main',3600],full7200:['main7200',7200]};
 function glLabel(key){ const [name,dpi]=GL_PASS[key], p=HOME_PLANS['8100'][name], secs=p.lines*p.lineMs/1000+(key==='prescan'?8:16);
   return `${dpi} dpi · ~${Math.round(p.bytes/1048576)} MB · ~${fmtSecs(secs)}`; }
 function syncProfileOptions(){
-  // an 8300i has the preview and the 3600 dpi pass, and no multi-exposure yet
+  // an 8300i has no 7200 dpi (its pass fails on hardware), multi-exposure or infrared yet
   { const sel=$('profileSel'), o72=[...sel.options].find(o=>o.value==='full7200'); if(o72) o72.hidden=o72.disabled=!!g128;
-    if(g128){ if(!['prescan','full'].includes(settings.profile)){ settings.profile='full'; sel.value='full'; } settings.multiExposure='off'; settings.infrared='off'; } }
+    if(g128){ if(settings.profile==='full7200'){ settings.profile='full'; sel.value='full'; } settings.multiExposure='off'; settings.infrared='off'; } }
   // multi-exposure on an 8100: one recorded long pass, 4/3 of the short exposure (what the free trial software does); no infrared channel
   const mf=$('meFactor');
   if(gl){ if(mf.dataset.orig===undefined) mf.dataset.orig=mf.innerHTML; mf.innerHTML='<option value="1.333">1.33× exposure (as the free trial software)</option>'; settings.meFactor='1.333'; settings.infrared='off'; }
   else if(mf.dataset.orig!==undefined&&mf.dataset.orig!==''){ mf.innerHTML=mf.dataset.orig; mf.dataset.orig=''; if(settings.meFactor==='1.333') settings.meFactor='3'; }
   const sel=$('profileSel'), o18=[...sel.options].find(o=>o.value==='full1800');
-  if(gl&&!o18){ const o=document.createElement('option'); o.value='full1800'; sel.insertBefore(o,[...sel.options].find(x=>x.value==='full')||null); }
-  if(!gl&&o18){ if(sel.value==='full1800'){ sel.value='full'; settings.profile='full'; } o18.remove(); }
+  if((gl||g128)&&!o18){ const o=document.createElement('option'); o.value='full1800'; sel.insertBefore(o,[...sel.options].find(x=>x.value==='full')||null); }
+  if(!gl&&!g128&&o18){ if(sel.value==='full1800'){ sel.value='full'; settings.profile='full'; } o18.remove(); }
 }
 function refreshName(){
   let t; try{ t=Roll.fileNames(settings,settings.next).map(f=>f.name).join('  '); }catch(e){ t='—'; }
   $('nextName').textContent=t; $('scanLabel').textContent=!(connected||dry)?'Connect scanner':rescan!==null?`Rescan ${tifName(rescan)} (overwrite)`:`Scan & Save ${tifName(settings.next)}`;
-  for(const o of $('profileSel').options){ if(g128){ o.textContent={prescan:'600 dpi · ~3 MB · ~13 s',full:'3600 dpi · ~74 MB · ~1 min'}[o.value]||o.textContent; o.title=''; continue; } if(gl&&GL_PASS[o.value]){ o.textContent=glLabel(o.value); o.title=''; continue; } const ps=scanPasses(o.value), s=scanSecs(o.value);
+  for(const o of $('profileSel').options){ if(g128){ o.textContent={prescan:'600 dpi · ~3 MB · ~13 s',full1800:'1800 dpi · ~27 MB · ~20 s',full:'3600 dpi · ~108 MB · ~35 s'}[o.value]||o.textContent; o.title=''; continue; } if(gl&&GL_PASS[o.value]){ o.textContent=glLabel(o.value); o.title=''; continue; } const ps=scanPasses(o.value), s=scanSecs(o.value);
     o.textContent=`${DPI_LABEL[o.value]} · ${DPI_MB[o.value]} · ~${fmtSecs(s)}${ps.length>1?` (${ps.length} passes)`:''}`;
     o.title=ps.map(([n,t])=>`${n} ~${fmtSecs(t)}`).join(' + '); }
   $('meFactor').closest('.field').hidden=settings.multiExposure==='off';   // only the second pass's exposure

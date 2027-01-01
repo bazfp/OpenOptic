@@ -12,10 +12,11 @@ const code=html.slice(html.indexOf('async function acquire8300('),html.indexOf('
   const run=(key,o)=>vm.runInContext(`acquire8300('${key}',${JSON.stringify(o)},{})`,ctx);
   const pv=await run('prescan',{keepLamp:true});
   assert.equal(pv.profile.dpi,600); assert.deepEqual([...pv.profile.shifts],[0,2,4]); assert.equal(pv.calibrated,true);
-  const full=await run('full',{keepLamp:true}); assert.deepEqual([full.profile.frames[0].pixels,full.profile.frames[0].lines],[3558,3613]);
+  const full=await run('full',{keepLamp:true}); assert.deepEqual([full.profile.frames[0].pixels,full.profile.frames[0].lines],[5184,3625]);
+  const low=await run('full1800',{keepLamp:true}); assert.equal(low.profile.dpi,1800); assert.deepEqual([...low.profile.shifts],[0,6,12]);
   const ir=await run('full-ir',{keepLamp:true}); assert.match(ir.profile.name,/8300i infrared \(3600 ppi\)/); assert.equal(ctx.lampOnAt,null);
-  assert.deepEqual(scans,['preview','colour','infrared']);
+  assert.deepEqual(scans,['preview','colour3600','colour1800','infrared3600']);
   await run('prescan',{keepLamp:false}); assert.deepEqual(lamp,[false]);
-  await assert.rejects(()=>run('full7200',{}),/3600 dpi so far/);
+  await assert.rejects(()=>run('full7200',{}),/no such scan/);
   console.log('acquire 8300i tests passed');
 })().catch(e=>{console.error(e);process.exit(1);});

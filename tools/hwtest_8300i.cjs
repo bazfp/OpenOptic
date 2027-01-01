@@ -7,13 +7,14 @@
 //   node tools/hwtest_8300i.cjs boot --go   check, then the recorded startup (register and table writes, NO motor start)
 //   node tools/hwtest_8300i.cjs preview --go  check, boot, ONE recorded 600 dpi preview pass; the head MOVES and returns
 //                                            home by itself; writes captures/preview_8300i.raw and .png
-//   node tools/hwtest_8300i.cjs colour --go   the same with the 3600 dpi colour pass (about 1 min, 77 MB)
-//   node tools/hwtest_8300i.cjs infrared --go the same with the 3600 dpi infrared pass (lamp off)
+//   node tools/hwtest_8300i.cjs colour3600 --go    the same with a colour pass: colour1800, colour3600 or colour7200 (28, 108, 431 MB)
+//   node tools/hwtest_8300i.cjs infrared3600 --go  the same with an infrared pass (lamp off): infrared1800, 3600 or 7200
 //   options: --port N (default 47600)
 const path=require('node:path'), fs=require('node:fs');
 for(const f of ['gl128.js','gl128_plans.js'])require(path.join(__dirname,'..',f));
 const {toPng}=require('./to_png.cjs');
-const PASSES=['preview','colour','infrared'], MODE=['check','boot',...PASSES].includes(process.argv[2])?process.argv[2]:'preview', GO=process.argv.includes('--go');
+const PASSES=Object.keys(GL128_PLANS['8300i']).filter(k=>k!=='boot'), MODE=['check','boot',...PASSES].includes(process.argv[2])?process.argv[2]:'preview', GO=process.argv.includes('--go');
+if(process.argv[2]&&!process.argv[2].startsWith('--')&&process.argv[2]!==MODE){ console.error('unknown mode; use check, boot or one of: '+PASSES.join(' ')); process.exit(1); }
 const i=process.argv.indexOf('--port'), PORT=i>0?+process.argv[i+1]:47600;
 const plans=GL128_PLANS['8300i'], hex=v=>'0x'+v.toString(16).padStart(2,'0');
 

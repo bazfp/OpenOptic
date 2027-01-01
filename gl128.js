@@ -2,8 +2,9 @@
    tools/build_gl128_plans.py) and computes only the calibration tables, from its own dark and white reads.
    Registers are written as on the other chips, with bRequest 0xA0; status is register 0x101. Every pass starts
    with the head at home and the scanner returns it there by itself. No DOM; the page injects the USB device
-   (tests/gl128.test.cjs). The 600 ppi preview and the 3600 ppi colour pass have run on hardware. The infrared pass failed while reading its image
-   (IOKit 0xe00002eb), leaving the scan running, and the page does not offer it. */
+   (tests/gl128.test.cjs). The 600 ppi preview and the 1800 and 3600 ppi colour passes have run on hardware. The 7200 ppi colour pass and an
+   earlier 3600 ppi infrared pass failed while reading the image (IOKit 0xe00002eb), leaving the scan running; the cause is
+   not known, and the page offers neither. The other infrared passes have not run. */
 (() => {
   const STATUS_VALUE=0x018E, STATUS_INDEX=0x0122, TRAILER=0x55;
   const MOTORENB=0x01, HOMESNR=0x08, BUFEMPTY=0x40;
@@ -152,7 +153,7 @@
       return got.image;
     }
     async function boot(plans){ await play(checkPlan(plans.boot)); }
-    // One pass ('preview', 'colour' or 'infrared'). Cancelling is honoured before the first command; after that the
+    // One pass ('preview', or 'colour'/'infrared' followed by 1800, 3600 or 7200). Cancelling is honoured before the first command; after that the
     // pass runs to the end (a scan cannot be aborted, and stopping between moves would strand the head), the data is
     // dropped, and the cancel is thrown once the head is home.
     async function scan(plans,name,{check=()=>{},progress}={}){
@@ -175,7 +176,7 @@
   function profile(plan,what){
     const k=plan.dpi/3600;
     return {name:`OpticFilm 8300i ${what}(${plan.dpi} ppi)`,dpi:plan.dpi,yres:plan.dpi,shifts:[0,12*k,24*k],mainFrame:0,
-      frames:[{bytes:plan.bytes,pixels:plan.pixels,lines:plan.lines,regs:{},main:true}],scan:{seconds:plan.dpi>600?55:13},moves:[]};
+      frames:[{bytes:plan.bytes,pixels:plan.pixels,lines:plan.lines,regs:{},main:true}],scan:{seconds:{600:13,1800:20,3600:30,7200:120}[plan.dpi]},moves:[]};
   }
   globalThis.Gl128={create,checkPlan,shadingTable,profile,SIGNAL,HOMESNR};
 })();
