@@ -182,11 +182,11 @@
     return release(pending);
   }
 
-  const software8100=profile=>/^OpticFilm 8100/.test(profile.name)?'OpticFilm 8100 roll scanner':undefined;   // undefined keeps the 7600i default
+  const software8100=profile=>{ const m=/^OpticFilm (8100|8300i)/.exec(profile.name); return m?m[0]+' roll scanner':undefined; };   // undefined keeps the 7600i default
   function sidecar(p){
     const {settings,g,profile,align}=p, f=profile.frames[profile.mainFrame];
     return {format:VERSION,frame:p.base,number:p.number,scanned:p.started,
-      device:/^OpticFilm 8100/.test(profile.name)?'Plustek OpticFilm 8100 (07b3:130c, GL845, bcdDevice 6.05)':'Plustek OpticFilm 7600i (07b3:0c3b, GL843, bcdDevice 4.00)',
+      device:/^OpticFilm 8300i/.test(profile.name)?'Plustek OpticFilm 8300i (07b3:181f, GL128, bcdDevice 7.02)':/^OpticFilm 8100/.test(profile.name)?'Plustek OpticFilm 8100 (07b3:130c, GL845, bcdDevice 6.05)':'Plustek OpticFilm 7600i (07b3:0c3b, GL843, bcdDevice 4.00)',
       film:settings.film,orientation:{tiffTag:settings.orientation,meaning:ORIENTATIONS[settings.orientation]},
       files:p.saved.filter(s=>s.kind!=='sidecar'),
       acquisition:{profile:profile.name,sourceCapture:profile.source,sourceCaptureSha256:profile.sha256,

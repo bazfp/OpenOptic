@@ -13,5 +13,5 @@ assert(!Devices.check(0x1234,0x0400).ok&&/Unknown scanner/.test(Devices.check(0x
 for(const pid of Devices.PIDS)for(const bcd of Object.keys(Devices.DEVICES[pid].revisions).map(Number)){
   const r=Devices.check(pid,bcd); assert.equal(r.ok,Devices.DEVICES[pid].revisions[bcd].supported===true);
 }
-assert.deepEqual(Devices.PIDS,[0x0C3B,0x130C]);
+assert.deepEqual(Devices.PIDS,[0x0C3B,0x130C,0x181F]);
 console.log('devices: 7600i v1 supported; 8100 supported (experimental); 7600i v2 recognised and refused; unknown refused');

@@ -10,6 +10,10 @@
       // Experimental: boot, homing, the 900 ppi preview and the 3600 and 7200 ppi passes were proven on hardware (tools/hwtest_8100.cjs)
       // with the recorded exposure and software flat-field, and multi-exposure at 3600 ppi; live calibration is not built (the 8100 has no infrared channel).
       0x0605:{chip:'GL845',supported:true,driver:'gl845',experimental:true}}},
+    0x181F:{name:'Plustek OpticFilm 8300i',revisions:{
+      // Experimental: startup, the 600 ppi preview and the 3600 ppi colour pass were proven on hardware (tools/hwtest_8300i.cjs); the infrared pass
+      // failed on its first run and the page does not offer it.
+      0x0702:{chip:'GL128',supported:true,driver:'gl128',experimental:true}}},
   };
   const hex=(v,n)=>'0x'+v.toString(16).toUpperCase().padStart(n,'0');
   // Returns {ok, name, chip, message}; message explains a refusal.
