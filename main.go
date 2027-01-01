@@ -51,6 +51,12 @@ var devicesJS []byte
 //go:embed gl845.js
 var gl845JS []byte
 
+//go:embed gl128.js
+var gl128JS []byte
+
+//go:embed gl128_plans.js
+var gl128PlansJS []byte
+
 //go:embed home_plans.js
 var homePlansJS []byte
 
@@ -76,7 +82,7 @@ const (
 
 // scannerPIDs are the Plustek models the helper will open, in order. Opening a model does not mean driving
 // it: the page (devices.js) decides which revisions are supported.
-var scannerPIDs = []uint16{0x0C3B, 0x130C}
+var scannerPIDs = []uint16{0x0C3B, 0x130C, 0x181F}
 
 // openKnown opens the first attached scanner from scannerPIDs.
 func openKnown() (Device, uint16, error) {
@@ -362,7 +368,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == http.MethodGet {
 		scripts := map[string][]byte{"/capture_profiles.js": captureProfiles, "/capture_runtime.js": captureRuntime,
-			"/roll.js": rollJS, "/capture_sim.js": captureSim, "/motion.js": motionJS, "/devices.js": devicesJS, "/gl845.js": gl845JS, "/home_plans.js": homePlansJS, "/enhance.js": enhanceJS, "/adjust.js": adjustJS, "/shading.js": shadingJS, "/shading_8100.js": shading8100JS}
+			"/roll.js": rollJS, "/capture_sim.js": captureSim, "/motion.js": motionJS, "/devices.js": devicesJS, "/gl845.js": gl845JS, "/gl128.js": gl128JS, "/gl128_plans.js": gl128PlansJS, "/home_plans.js": homePlansJS, "/enhance.js": enhanceJS, "/adjust.js": adjustJS, "/shading.js": shadingJS, "/shading_8100.js": shading8100JS}
 		if b, ok := scripts[r.URL.Path]; ok {
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 			w.Write(b)
