@@ -293,7 +293,7 @@ time against a real scanner (dry run unless given `--go`; keep a hand near the p
 
 ## Troubleshooting
 
-- **"Scanner not found" or it won't connect**: close SilverFast, VueScan or any other scanning
+- **"Scanner not found" or it won't connect**: close SilverFast, the free trial software or any other scanning
   software, check the cable, and press **Diagnostics → Reconnect scanner**.
 - **Linux: "no permission to open…"**: run `sudo ./openoptic-linux-x64 -install-udev` once and
   re-plug the scanner (or just run it with `sudo`; your files still belong to you).
@@ -543,3 +543,18 @@ synthesised and written as real files.
 
 OpenOptic is [MIT-licensed](../LICENSE). The GL843 register semantics come from the Genesys Logic
 datasheet.
+
+## OpticFilm 8300i (experimental)
+
+Supported: `07b3:181f`, bcdDevice 7.02. Preview at 600 dpi and colour scans at 3600 dpi. Each pass calibrates itself.
+
+Limits so far:
+
+- The 3600 dpi scan covers about 25 mm of the 36 mm frame width (the area that was selected when the scan was recorded). The preview covers the full width.
+- No 7200 dpi and no multi-exposure.
+- No infrared yet: its first run on hardware failed while reading the image, so the option is disabled.
+- OpenOptic cannot home this scanner. It returns home by itself after each pass; if a pass was interrupted, switch the scanner off and on.
+- Do not close or reload the page during a pass: the first motor move is stopped by the page.
+- A pass cannot be aborted. Stop discards it after it finishes.
+- Windows needs the WinUSB driver; Plustek's own driver cannot read the signal the scan depends on.
+
